@@ -27,11 +27,12 @@ export function indexStory(story) {
   D.tagOf = new Map((story?.tags?.data?.tags ?? []).filter((t) => t && typeof t === 'object').map((t) => [t.characterId, t]))
   D.welcome = new Set(story?.welcome ?? [])
 }
-export const umaName = (id) => D.uma.get(id)?.name ?? id
+// A character the pack doesn't know (a newcomer of the tier trees) goes by her cast entry's own name.
+export const umaName = (id) => D.uma.get(id)?.name ?? D.castOf?.get(id)?.name ?? id
 export function face(id, cls = '') {
-  const u = D.uma.get(id)
+  const u = D.uma.get(id), name = u?.name ?? D.castOf?.get(id)?.name
   if (u?.images?.face) return h('img', { class: `face ${cls}`, src: u.images.face, alt: u.name, loading: 'lazy' })
-  return h('span', { class: `face initials ${cls}`, title: u?.name ?? id, text: (u?.name ?? '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2) })
+  return h('span', { class: `face initials ${cls}`, title: name ?? id, text: (name ?? '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2) })
 }
 const CALLING_COLOR = { farming: '#5f9a3c', foraging: '#2f6a34', fishing: '#3a7aa0', mining: '#6a5a4a', quarry: '#8a7a9a' }
 const KIND_COLOR = { friends: '#4f8a3c', rivals: '#c4573a', mentor: '#7a5ac4', teammates: '#3a7aa0', sisters: '#c08a22', other: '#8a8478' }
