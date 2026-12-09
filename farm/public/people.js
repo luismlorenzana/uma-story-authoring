@@ -147,6 +147,7 @@ export function characterView(id, onReview) {
         scenesPanel(id),
         pairsPanel(id),
         bible ? biblePanel(bible) : null,
+        bible ? nightPanel(bible) : null,
         bible ? talkPanel(bible) : null,
         h('div', { class: 'panel' }, h('h3', { text: `Her ties · ${ties.length}` }),
           ties.length ? h('div', { class: 'stack' }, ties.map((t) => {
@@ -335,6 +336,32 @@ function talkPanel(bible) {
       b.smallTalk.map((t) => h('div', { class: 'stack small' }, h('h4', { text: [t.at, t.season, t.stage].filter(Boolean).join(' · ') || 'any time' }),
         t.lines.map(([who, line]) => h('p', {}, h('b', { text: who === 'you' ? 'You: ' : `${umaName(who)}: ` }), line))))) : null,
     group('Gift lines', b.giftLines))
+}
+
+const NIGHT_BEATS = ['sitting', 'bedside', 'farewell', 'morning']
+const VISIT_KIND = { pajamas: 'Casual', birthday: 'Birthday', anniversary: 'Anniversary' }
+function nightWhen(w) {
+  if (!w) return 'any night'
+  return [w.seasons ? w.seasons.join(' or ') : null, w.greaterLoveMin !== undefined ? `greater love ${w.greaterLoveMin}+` : null,
+    w.anniversaryMin !== undefined ? `from year ${w.anniversaryMin}` : null, w.memory ? `after ${w.memory}` : null].filter(Boolean).join(' · ')
+}
+function nightStep(st) {
+  if (st.narrate) return h('p', {}, h('i', { text: st.narrate }))
+  if (st.say) return h('p', {}, h('b', { text: `${st.say === 'you' ? 'You' : umaName(st.say)}: ` }), st.line, st.emote ? h('span', { class: 'muted', text: ` (${st.emote})` }) : null)
+  return null
+}
+
+/** Her night visits (`nightVisits`): each married-life visit, its kind and conditions, and its four beats in order. */
+function nightPanel(bible) {
+  const variants = bible.data?.nightVisits?.variants
+  if (!Array.isArray(variants) || !variants.length) return null
+  const live = variants.filter((v) => !v.retired)
+  const kinds = Object.keys(VISIT_KIND).map((k) => `${live.filter((v) => v.kind === k).length} ${VISIT_KIND[k].toLowerCase()}`).join(' · ')
+  return h('div', { class: 'panel' }, h('div', { class: 'row' }, h('h3', { text: `Night visits · ${live.length}` }), h('span', { class: 'muted small', text: kinds })),
+    variants.map((v) => h('details', {},
+      h('summary', { text: `${VISIT_KIND[v.kind] ?? v.kind} · ${v.id} · ${nightWhen(v.when)}${v.retired ? ' · retired' : ''}` }),
+      NIGHT_BEATS.map((beat) => h('div', {}, h('h4', { text: beat[0].toUpperCase() + beat.slice(1) }),
+        h('div', { class: 'stack small' }, (v.beats?.[beat] ?? []).map(nightStep)))))))
 }
 
 function biblePanel(bible) {

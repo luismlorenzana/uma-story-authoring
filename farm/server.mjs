@@ -25,6 +25,9 @@ const repo = gameRoot('farm')
 const drafts = resolve(process.env.UMA_FARM_STORY ?? join(repo, 'docs/story'))
 /** The private side (ignored by git): the authored story, the cast pack and the reviews. */
 const content = resolve(process.env.UMA_FARM_CONTENT ?? authoringContent('farm', 'story'))
+/** The cast packs (names, faces, art): the story's own, unless UMA_FARM_PACK names another folder of them, so a built
+ * tree can be previewed with the story's pack. */
+const packRoot = resolve(process.env.UMA_FARM_PACK ?? join(content, 'pack'))
 const domain = join(repo, 'packages/domain/src')
 
 const types = {
@@ -50,8 +53,8 @@ async function inside(root, path) {
 /** The newest cast pack copied here, or null. */
 async function currentPack() {
   const packs = []
-  for (const id of (await readdir(join(content, 'pack')).catch(() => [])).filter((n) => /^[a-z0-9-]+$/.test(n))) {
-    try { packs.push(parseCastPack(await readJson(join(content, 'pack', id, 'pack.json')))) } catch { /* not a pack */ }
+  for (const id of (await readdir(packRoot).catch(() => [])).filter((n) => /^[a-z0-9-]+$/.test(n))) {
+    try { packs.push(parseCastPack(await readJson(join(packRoot, id, 'pack.json')))) } catch { /* not a pack */ }
   }
   return packs.sort((a, b) => String(b.exportedAt).localeCompare(String(a.exportedAt)))[0] ?? null
 }
@@ -264,9 +267,9 @@ export function handle(request, response, pathname) {
     // An Uma's picture, only when the pack lists it.
     const img = pathname.match(/^\/img\/([a-z0-9-]+)\/([A-Za-z0-9._-]+\.(?:png|webp|jpg))$/)
     if (img) {
-      const pack = parseCastPack(await readJson(join(content, 'pack', img[1], 'pack.json')))
+      const pack = parseCastPack(await readJson(join(packRoot, img[1], 'pack.json')))
       if (!pack.characters.some((c) => Object.values(c.images ?? {}).includes(`images/${img[2]}`))) return send(response, 404, { error: 'Not a pack image' })
-      const file = await inside(join(content, 'pack', img[1], 'images'), img[2])
+      const file = await inside(join(packRoot, img[1], 'images'), img[2])
       response.writeHead(200, { 'content-type': types[extname(file)], 'cache-control': 'max-age=86400' })
       return response.end(await readFile(file))
     }
