@@ -3,6 +3,12 @@
 Work on code and authorized normal story authoring. Keep actual stories, art, names, cast data, approvals,
 prompts and generated packages under ignored content; commit only generic code/docs and invented fixtures.
 
+## Where this fits
+
+The private uma-platform repo maps the whole workspace: every repo, path, session and release route. In a sibling checkout,
+start at `../uma-platform/docs/ecosystem/README.md`; this repo's page is `../uma-platform/docs/ecosystem/story-authoring.md`.
+The shared story canon lives there too, in `docs/canon`. `content/canon` here is a local link to it.
+
 ## Owner-private art: mandatory for every AI agent
 
 - Never view, open, render, describe, OCR, thumbnail, attach, scan, search, index or extract text/metadata from
