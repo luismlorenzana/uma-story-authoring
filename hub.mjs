@@ -1,4 +1,5 @@
 import { createServer } from 'node:http'
+import { canonRosterPage, readCanonRoster } from './canon-roster.mjs'
 
 const port = Number(process.env.UMA_STORY_PORT ?? 4322)
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid Story Sandbox port')
@@ -9,7 +10,7 @@ const books = new Map([
   ['farm', { name: 'Farm', load: () => import('./farm/server.mjs') }],
 ])
 const home = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Uma Story Sandbox</title><main><h1>Uma Story Sandbox</h1><ul>' +
-  Array.from(books, ([key, { name }]) => `<li><a href="/${key}/">${name}</a></li>`).join('') + '</ul></main></html>'
+  Array.from(books, ([key, { name }]) => `<li><a href="/${key}/">${name}</a></li>`).join('') + '<li><a href="/canon-roster">Canon Roster</a></li></ul></main></html>'
 const send = (res, code, type, text) => {
   res.writeHead(code, { 'content-type': type, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
   res.end(text)
@@ -22,6 +23,16 @@ createServer(async (req, res) => {
   }
   const { pathname } = new URL(req.url ?? '/', `http://${host}`)
   if (pathname === '/' && req.method === 'GET') return send(res, 200, 'text/html; charset=utf-8', home)
+  const rosterRoute = /^\/(?:(farm|quest|cyberpunk)\/)?canon-roster(\.json)?\/?$/.exec(pathname)
+  if (rosterRoute && req.method === 'GET') {
+    try {
+      const roster = await readCanonRoster(rosterRoute[1])
+      return rosterRoute[2] ? send(res, 200, 'application/json; charset=utf-8', JSON.stringify(roster))
+        : send(res, 200, 'text/html; charset=utf-8', canonRosterPage(roster, rosterRoute[1]))
+    } catch {
+      return send(res, 503, 'text/plain; charset=utf-8', 'Install the current canon roster from Uma Platform.')
+    }
+  }
   const [, name, ...parts] = pathname.split('/')
   const book = books.get(name)
   if (!book) return send(res, 404, 'text/plain; charset=utf-8', 'Choose a game from the Story Sandbox home')
