@@ -9,6 +9,10 @@ The private uma-platform repo maps the whole workspace: every repo, path, sessio
 start at `../uma-platform/docs/ecosystem/README.md`; this repo's page is `../uma-platform/docs/ecosystem/story-authoring.md`.
 The shared story canon lives there too, in `docs/canon`. `content/canon` here is a local link to it.
 
+## Canon cast intake
+
+Use the shared neutral roster for new story work. The Story Sandbox lists the current names, soul IDs, placements, relationships and each game's party register. Keep accepted scenes and save-linked identifiers in their current releases while their compatibility readers are in service. New packets use canon names, neutral group labels and soul IDs. Source labels, source artwork and external character profiles belong to Ranker.
+
 ## Owner-private art: mandatory for every AI agent
 
 - Never view, open, render, describe, OCR, thumbnail, attach, scan, search, index or extract text/metadata from
