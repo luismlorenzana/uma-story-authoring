@@ -1,5 +1,5 @@
 import { createServer } from 'node:http'
-import { canonRosterPage, readCanonRoster } from './canon-roster.mjs'
+import { canonRosterPage, readCanonRoster } from './src/canon-roster.mjs'
 
 const port = Number(process.env.UMA_STORY_PORT ?? 4322)
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid Story Sandbox port')
