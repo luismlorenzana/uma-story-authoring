@@ -9,7 +9,7 @@ const unavailable = () => { throw new Error('Install the current canon roster fr
 
 export async function readCanonRoster(world) {
   if (world !== undefined && !worlds.includes(world)) unavailable()
-  const path = process.env.UMA_NEUTRAL_ROSTER ?? join(gameRoot('platform'), 'content/authoring/ranker/neutral-roster/v2.json')
+  const path = process.env.UMA_NEUTRAL_ROSTER ?? join(gameRoot('platform'), 'content/authoring/neutral-roster/v2.json')
   const value = JSON.parse((await readFile(path, 'utf8')).replace(/^\uFEFF/, ''))
   return canonForBook(value, world)
 }
