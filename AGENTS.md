@@ -7,11 +7,15 @@ prompts and generated packages under ignored content; commit only generic code/d
 
 The private uma-platform repo maps the whole workspace: every repo, path, session and release route. In a sibling checkout,
 start at `../uma-platform/docs/ecosystem/README.md`; this repo's page is `../uma-platform/docs/ecosystem/story-authoring.md`.
-The shared story canon lives there too, in `docs/canon`. `content/canon` here is a local link to it.
+The shared creative canon lives in the private sibling `uma-canon` workspace. `content/canon` links to the neutral
+release data and book tools in Uma Platform.
 
-## Canon cast intake
+## Original Uma authoring
 
-Use the shared neutral roster for new story work. The Story Sandbox lists the current names, soul IDs, placements, relationships and each game's party register. Keep accepted scenes and save-linked identifiers in their current releases while their compatibility readers are in service. New packets use canon names, neutral group labels and soul IDs. Source labels, source artwork and external character profiles belong to Ranker.
+The owner ideates the characters and develops them with the Uma team. Start with the private sibling `uma-canon` workspace,
+the [adult Heroine roster](http://127.0.0.1:4327/roster.html) and the owner’s brief. Write each character’s adult life, motivations,
+voice, backstory and relationships for Uma. Keep the story’s names and roles consistent with
+the neutral soul IDs and published cast. Use current Uma material to develop or revise a scene.
 
 ## Owner-private art: mandatory for every AI agent
 

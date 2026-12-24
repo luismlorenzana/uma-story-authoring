@@ -14,10 +14,23 @@ export const chapterKey = (hero, n) => `${hero}.c${n}`
 export const parseKey = (key) => { const m = /^(.+)\.c([1-9])$/.exec(String(key)); return m ? { hero: m[1], chapter: Number(m[2]) } : { hero: String(key), chapter: null } }
 
 /**
- * The Ranker's tiers as the pack carries them (`batches`, T1 to T10, each in the board's order), cut into waves of
- * five: wave 1 is Tier 1's first five, wave 2 its other five, wave 3 Tier 2's first five, and so on.
+ * The current UMA placements for heroes already in this pack, with waves keyed to fixed slot numbers.
+ * Earlier packs can supply their own tier order through the batch list.
  */
 export function tiersOf(pack) {
+  const uma = array(pack?.ranker?.franchiseRankings).find((board) => board.id === 'uma')
+  if (uma) {
+    const heroes = new Map(array(pack.characters).filter((c) => c.role === 'hero').map((c) => [c.id, c]))
+    return array(uma.tiers).map(({ tier, slots }) => {
+      const batch = Number(tier.slice(1))
+      const ranked = array(slots).filter(({ pick }) => heroes.has(pick?.identity)).toSorted((a, b) => a.spot - b.spot)
+      const waves = [0, 1].flatMap((index) => {
+        const members = ranked.filter(({ spot }) => Math.ceil(spot / WAVE_SIZE) === index + 1)
+        return members.length ? [{ wave: (batch - 1) * 2 + index + 1, heroes: members.map(({ pick }) => pick.identity), spots: members.map(({ spot }) => spot) }] : []
+      })
+      return { batch, tier, waves }
+    })
+  }
   return array(pack?.batches).map((b) => ({
     batch: b.batch, tier: b.tier,
     waves: Array.from({ length: Math.ceil(array(b.heroes).length / WAVE_SIZE) }, (_, k) => ({
@@ -30,7 +43,7 @@ export function tiersOf(pack) {
 export function placeOf(pack, hero) {
   for (const t of tiersOf(pack)) for (const w of t.waves) {
     const i = w.heroes.indexOf(hero)
-    if (i >= 0) return { tier: t.tier, batch: t.batch, wave: w.wave, place: (w.wave - (t.batch - 1) * 2 - 1) * WAVE_SIZE + i + 1 }
+    if (i >= 0) return { tier: t.tier, batch: t.batch, wave: w.wave, place: w.spots?.[i] ?? (w.wave - (t.batch - 1) * 2 - 1) * WAVE_SIZE + i + 1 }
   }
   return null
 }
@@ -92,6 +105,14 @@ const verdictOf = (data, key) => data?.reviews?.items?.[key] ?? null
 /** Every story in the Ranker's order with its chapters, for the script library. */
 export function libraryRows(data) {
   const bundles = bundleOf(data), byId = new Map(heroesOf(data).map((c) => [c.id, c]))
+  if (data?.pack?.manuscripts) {
+    return [...bundles].map(([hero, entry]) => {
+      const chapters = chaptersOf(entry.bundle)
+      return { hero, tier: 'Manuscripts', batch: null, wave: null, status: entry.bundle.status, shape: entry.bundle.shape ?? null,
+        title: entry.bundle.title ?? null, chapters, scenes: chapters.reduce((n, ch) => n + ch.scenes.length, 0),
+        words: chapters.reduce((n, ch) => n + ch.words, 0), issues: array(entry.issues).length }
+    })
+  }
   const rows = []
   for (const t of tiersOf(data?.pack)) for (const w of t.waves) for (const hero of w.heroes) {
     const entry = bundles.get(hero), c = byId.get(hero)

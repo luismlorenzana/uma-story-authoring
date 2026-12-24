@@ -16,13 +16,11 @@ export const BOOKS = ['cast', 'quest', 'farm'] as const
 export type Book = typeof BOOKS[number]
 export const isBook = (value: string | undefined): value is Book => (BOOKS as readonly unknown[]).includes(value)
 
-/** Where each book's drafts are on this machine, unless `--from`, `--to` or the book's variable says otherwise. */
-const FOLDERS: Record<Book, { env: string; fallback: string }> = {
-  cast: { env: 'STORY_CAST_DIR', fallback: 'content/cast' },
-  quest: { env: 'STORY_QUEST_DIR', fallback: 'content/quest/stories' },
-  farm: { env: 'STORY_FARM_DIR', fallback: 'content/farm/story' },
+/** The local draft folder for the shared cast. */
+export function folderOf(book: Book, given?: string): string {
+  if (book !== 'cast') throw new Error('Use the current canon delivery workflow for this game.')
+  return resolve(root, given ?? process.env.STORY_CAST_DIR ?? 'content/cast')
 }
-export const folderOf = (book: Book, given?: string): string => resolve(root, given ?? process.env[FOLDERS[book].env] ?? FOLDERS[book].fallback)
 
 export const INDEX = 'index.json', REVIEWS = 'reviews.json', CHECKS = 'checks.json', PUBLISHED = 'published.json'
 /** What the last pull brought down, kept beside the drafts so the next sync knows which side changed. Hidden: never a draft. */

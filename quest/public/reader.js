@@ -4,7 +4,7 @@
 import { D, face, h, who } from './views.js'
 import {
   buildSearch, chapterKey, chaptersOf, chapterState, CHAPTER_STATE_LABEL, deskRows, findContent, libraryRows, parseInline, parseKey,
-  parseMarkdown, placeOf, snippet, speakersOf, tiersOf, titleOfMarkdown, verdictCounts, VERDICT_LABEL,
+  parseMarkdown, placeOf, snippet, speakersOf, titleOfMarkdown, verdictCounts, VERDICT_LABEL,
 } from './library.js'
 
 let searchIndex = null
@@ -66,7 +66,7 @@ export function verdictPanel(key, onReview, title = 'Your read') {
       saved.textContent = 'Saving…'
       try { await onReview({ hero: key, status, note: note.value }); saved.textContent = 'Saved' } catch (e) { saved.textContent = `Not saved: ${e.message}` }
     }, text: 'Save' }), saved),
-    h('p', { class: 'muted small', text: 'Saved to content/quest/stories/reviews.json, so the next session reads it before it writes.' }))
+    h('p', { class: 'muted small', text: 'Open the Quest canon reader for the current book.' }))
 }
 
 // ── Overview ──────────────────────────────────────────────────────────────────
@@ -77,9 +77,9 @@ export function overviewView() {
   const checks = checkGroups().reduce((n, g) => n + g.items.length, 0)
   const game = data.game
   return h('div', { class: 'lib' },
-    header('Uma Quest · Story library', 'Every story, chapter and scene of the Quest book, in the Ranker\'s order: read them, play them, leave a verdict, and see what the game reads.', 'Overview'),
+    header('Uma Quest · Story library', 'Read the Quest manuscripts, play scenes, leave a verdict, and see what the game reads.', 'Overview'),
     h('div', { class: 'summary' },
-      stat(rows.length, 'Umas in the cast', '#/cast'),
+      stat(data.canonRoster.souls.length, 'canon characters', './canon-roster'),
       stat(written.length, 'stories written', '#/stories'),
       stat(rows.length - written.length, 'to write', '#/stories'),
       stat(chaptersWithScenes, 'chapters with scenes', '#/library'),
@@ -90,14 +90,14 @@ export function overviewView() {
     ),
     h('div', { class: 'two' },
       panel('The roadmap', data.roadmap ? markdown(data.roadmap)
-        : h('div', {}, empty('No roadmap yet.'), h('p', { class: 'muted small', text: 'Write content/quest/stories/roadmap.md (Markdown) and it shows here: the story plan, what is next, and what waits on whom.' }))),
+        : h('div', {}, empty('No roadmap yet.'), h('p', { class: 'muted small', text: 'The current book roadmap is in content/quest/book/roadmap.md.' }))),
       h('div', {},
         panel('In the game', gameSummary(game), h('p', {}, h('a', { href: '#/game', text: 'What the game reads →' }))),
         panel('Your verdicts', h('div', { class: 'row' }, ['liked', 'rework', 'question', 'unreviewed'].map((v) => h('a', { class: 'chip', href: `#/review/${v}` }, verdictDot(v), `${VERDICT_LABEL[v]} · ${verdicts[v]}`))),
           h('p', {}, h('a', { href: '#/review', text: 'The review desk →' }))),
       ),
     ),
-    panel('Where it stands, tier by tier', tierBoard()),
+    panel('The cast', h('a', { href: './canon-roster', text: 'Canon roster and parties' }), ' · ', h('a', { href: './backstories', text: 'Authored backstories' })),
   )
 }
 
@@ -121,47 +121,20 @@ function gameSummary(game) {
   return h('div', {}, lines)
 }
 
-function tierBoard() {
-  const pack = D.data.pack, tiers = tiersOf(pack)
-  if (!tiers.length) return empty('The pack has no Ranker tiers.')
-  const cell = (hero) => {
-    const b = D.bundles.get(hero)?.bundle, v = D.data.reviews?.items?.[hero]?.status
-    const scenes = b?.scenes?.length ?? 0
-    return h('a', { class: `tier-uma ${b?.status ?? 'none'}`, href: `#/s/${encodeURIComponent(hero)}`, title: `${nameOf(hero)}${b?.title ? ` · ${b.title}` : ''} · ${b?.status ?? 'no bundle'}${b?.shape === 'tourney' ? ' · tournament shape' : b && b.status !== 'placeholder' ? ' · racing draft' : ''}${scenes ? ` · ${scenes} scenes` : ''}` },
-      face(who(hero), 'sm'), v ? verdictDot(v) : null, scenes ? h('span', { class: 'tier-scenes', text: scenes }) : null)
-  }
-  return h('div', { class: 'scroll' }, h('table', { class: 'table tier-board' },
-    h('tr', {}, ['Tier', 'Wave', 'The five, in the Ranker\'s order', 'Written', 'Tournament shape', 'Chapters with scenes'].map((x) => h('th', { text: x }))),
-    tiers.flatMap((t) => t.waves.map((w, k) => {
-      const bs = w.heroes.map((id) => D.bundles.get(id)?.bundle).filter(Boolean)
-      return h('tr', {},
-        k === 0 ? h('td', { rowspan: t.waves.length }, h('b', { text: t.tier })) : null,
-        h('td', { text: `Wave ${w.wave}` }),
-        h('td', {}, h('div', { class: 'row' }, w.heroes.map(cell))),
-        h('td', { text: `${bs.filter((b) => b.status !== 'placeholder').length} of ${w.heroes.length}` }),
-        h('td', { text: String(bs.filter((b) => b.shape === 'tourney' && b.status !== 'placeholder').length) }),
-        h('td', { text: String(bs.reduce((n, b) => n + chaptersOf(b).filter((c) => c.n && c.scenes.length).length, 0)) }))
-    }))))
-}
-
 // ── The script library ────────────────────────────────────────────────────────
 export function libraryView(filters) {
   const rows = libraryRows(D.data)
-  const tiers = [...new Set(rows.map((r) => r.tier))]
-  const shown = rows.filter((r) => (!filters.tier || r.tier === filters.tier) && (filters.all || r.scenes || r.chapters.some((c) => c.title)))
+  const shown = rows.filter(r => filters.all || r.status !== 'placeholder')
   const chip = (on, label, onclick) => h('button', { class: `chip ${on ? '' : 'off'}`, onclick, text: label })
   const byWave = new Map()
   for (const r of shown) { if (!byWave.has(r.wave)) byWave.set(r.wave, []); byWave.get(r.wave).push(r) }
   return h('div', { class: 'lib' },
-    header('The script library', 'Every story\'s five chapters, tier by tier and wave by wave: what each holds, and every scene to read in full or play.', 'Library'),
+    header('The script library', 'Read the chapters and scenes of the Quest manuscripts.', 'Library'),
     h('div', { class: 'filters' },
-      chip(!filters.tier, 'All tiers', () => filters.set({ tier: null })),
-      tiers.map((t) => chip(!filters.tier || filters.tier === t, t, () => filters.set({ tier: filters.tier === t ? null : t }))),
-      h('span', { class: 'muted small', text: ' · ' }),
-      chip(!filters.all, 'Written only', () => filters.set({ all: false })), chip(!!filters.all, 'Every Uma', () => filters.set({ all: true })),
+      chip(!filters.all, 'Written only', () => filters.set({ all: false })), chip(!!filters.all, 'All manuscripts', () => filters.set({ all: true })),
     ),
     shown.length ? [...byWave].map(([wave, list]) => h('section', {},
-      h('div', { class: 'section-head' }, h('h2', { text: `${list[0].tier} · Wave ${wave}` }), h('span', { class: 'muted small', text: `${list.length} stor${list.length === 1 ? 'y' : 'ies'}` })),
+      h('div', { class: 'section-head' }, h('h2', { text: wave == null ? 'Manuscripts' : list[0].tier + ' · Wave ' + wave }), h('span', { class: 'muted small', text: `${list.length} stor${list.length === 1 ? 'y' : 'ies'}` })),
       h('div', { class: 'lib-rows' }, list.map(libraryRow)),
     )) : empty('No story matches these filters.'),
   )
@@ -366,6 +339,6 @@ export function biblesView(name) {
   return h('div', { class: 'lib' }, worldNav('bibles'),
     header('The bibles', 'World-building, voices and notes behind the stories: much of it never reaches the game, and it shapes the lines that do.', 'World & lore'),
     list.length ? h('div', { class: 'cards' }, list.map((d) => h('a', { class: 'panel', href: `#/bibles/${encodeURIComponent(d.name)}` }, h('h3', { text: titleOfMarkdown(d.text) ?? d.name }), h('p', { class: 'muted small', text: `${d.name}.md · ${d.text.split(/\s+/).filter(Boolean).length.toLocaleString()} words` }))))
-      : h('div', {}, empty('No bibles yet.'), h('p', { class: 'muted small', text: 'Put Markdown files in content/quest/stories/bibles/ and they show here, searchable.' })),
+      : h('div', {}, empty('No bibles yet.'), h('p', { class: 'muted small', text: 'The current world bibles are in content/quest/book/bibles/.' })),
   )
 }

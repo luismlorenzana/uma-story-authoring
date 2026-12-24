@@ -245,7 +245,6 @@ function placeholderTab(b, hero, entry) {
       h('div', { class: 'bosses' }, [1, 2, 3, 4, 5].map((n) => h('div', { class: `boss ${n === 5 ? 'final' : ''}` },
         h('span', { class: `face lg initials ${n === 5 ? 'final' : ''}`, text: '?' }),
         h('div', {}, h('div', { class: 'ch-num', text: `Chapter ${n} · ${CHAPTER_LEVELS(n)}${n === 5 ? ' · final boss' : ''}` }), h('div', { class: 'boss-name muted', text: 'To be decided' }))))),
-      hero.sources?.pageUrl ? h('p', { class: 'small' }, h('a', { href: hero.sources.pageUrl, target: '_blank', rel: 'noopener noreferrer', text: 'Her public page on gametora.com' }), ' (source material, not our story)') : null,
     ),
   )
 }
@@ -424,7 +423,7 @@ function reviewTab(heroId, entry, onReview) {
   return h('div', { class: 'two' },
     h('div', { class: 'panel' },
       h('h3', { text: 'Your read' }),
-      h('p', { class: 'muted small', text: 'Saved to content/quest/stories/reviews.json, next to the bundles, so the next session reads your note before it writes.' }),
+      h('p', { class: 'muted small', text: 'Open the Quest canon reader for the current book.' }),
       row, h('div', { class: 'section-head' }), note,
       h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: async () => { saved.textContent = 'Saving…'; try { await onReview({ hero: heroId, status, note: note.value }); saved.textContent = 'Saved' } catch (e) { saved.textContent = `Not saved: ${e.message}` } }, text: 'Save note' }), saved),
     ),
@@ -443,10 +442,8 @@ export function characterView(id) {
   const c = who(id), heroStory = D.bundles.get(id)?.bundle, storyHero = D.bossStory.get(id)
   const story = storyHero ? D.bundles.get(storyHero)?.bundle : null
   const role = story?.bosses?.find((x) => x.id === id)
-  const p = c.profile
   const links = D.data.bundles.flatMap((e) => (e.bundle.links ?? []).filter((l) => l.from === id || l.to === id).map((l) => ({ ...l, story: e.bundle })))
   const crossings = D.data.bundles.flatMap((e) => (e.bundle.crossings ?? []).filter((x) => x.hero === id).map((x) => ({ ...x, story: e.bundle })))
-  const host = (u) => { try { return new URL(u).host } catch { return '' } }
   return h('div', { class: 'char' },
     h('div', { class: 'char-art' }, art(c)),
     h('div', {},
@@ -470,14 +467,6 @@ export function characterView(id) {
       ) : null,
       links.length ? [h('h3', { class: 'section-head', text: 'Her links' }), h('div', { class: 'legend-list' }, links.map((l) => { const other = who(l.from === id ? l.to : l.from); return h('a', { class: 'boss', href: `#/c/${other.id}` }, face(other, 'lg'), h('div', {}, h('div', { class: 'ch-num', text: `${l.kind} · in “${l.story.title}”` }), h('div', { class: 'boss-name', text: other.name }), h('div', { class: 'boss-tie', text: l.summary }))) }))] : null,
       crossings.length ? [h('h3', { class: 'section-head', text: 'In other heroes’ stories' }), h('div', { class: 'legend-list' }, crossings.map((x) => h('a', { class: 'boss', href: `#/s/${x.story.hero}` }, face(who(x.story.hero), 'lg'), h('div', {}, h('div', { class: 'ch-num', text: `${x.kind} · “${x.story.title}”` }), h('div', { class: 'boss-tie', text: x.summary })))))] : null,
-      p ? h('div', { class: 'section-head' }) : null,
-      p ? h('div', { class: 'public' },
-        h('h4', { text: 'Her public profile (source material, not our story)' }),
-        p.title || p.affiliation ? h('p', {}, h('b', { text: [p.title, p.affiliation, p.extra].filter(Boolean).join(' · ') })) : null,
-        p.summary ? h('p', { text: p.summary }) : null,
-        p.source ? h('p', { class: 'small' }, h('a', { href: p.source, target: '_blank', rel: 'noopener noreferrer', text: `Read more on ${host(p.source)}` })) : null,
-      ) : null,
-      c.sources?.pageUrl && !p?.source ? h('p', { class: 'small' }, h('a', { href: c.sources.pageUrl, target: '_blank', rel: 'noopener noreferrer', text: `Her public page on ${host(c.sources.pageUrl)}` })) : null,
     ),
   )
 }
