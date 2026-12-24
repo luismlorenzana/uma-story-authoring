@@ -29,6 +29,17 @@ const data = {
   bibles: [{ name: 'voices', text: '# Voices\n\nHow the lantern keepers talk.' }],
 }
 
+test('franchise slots keep gaps and wave numbers without changing the cast', () => {
+  const pack = { characters: [{ id: 'lead-a', role: 'hero' }, { id: 'lead-b', role: 'hero' }, { id: 'old-boss', role: 'boss' }],
+    ranker: { franchiseRankings: [{ id: 'uma', tiers: [{ tier: 'T1', slots: [
+      { spot: 8, pick: { identity: 'lead-a' } }, { spot: 3, pick: { identity: 'lead-b' } },
+      { spot: 2, pick: { identity: 'old-boss' } }, { spot: 1, pick: null },
+    ] }] }] } }
+  assert.deepEqual(placeOf(pack, 'lead-a'), { tier: 'T1', batch: 1, wave: 2, place: 8 })
+  assert.deepEqual(placeOf(pack, 'lead-b'), { tier: 'T1', batch: 1, wave: 1, place: 3 })
+  assert.equal(placeOf(pack, 'old-boss'), null)
+})
+
 test('tiers come in waves of five, in the board order', () => {
   const tiers = tiersOf(pack)
   assert.deepEqual(tiers.map((t) => t.waves.map((w) => [w.wave, w.heroes.length])), [[[1, 5], [2, 5]], [[3, 5], [4, 2]]])

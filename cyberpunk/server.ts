@@ -3,16 +3,18 @@
 // - the story session's private files in content/stories/ (the story brief's SB8 layout), parsed and checked by the
 //   game's own code in packages/domain/src/story/, so the sandbox and the game always agree on the format;
 // - the game's invented stand-in story, while content/stories/ holds no story yet;
-// - the private cast pack (content/stories/cast-pack/, built by import-cast.mjs), for names and faces by id.
+// - the neutral canon roster and Cyberpunk parties from Uma Platform.
 // - the combat sprite sheets ChatGPT saves (D24) in content/design/character-looks/combat-masters/<outfitId>/, and each
 //   Uma's approved chibi stills from uma-platform's private authoring folder, for the Sprites page's reviews.
 // Its only write is the owner's verdicts, to the private content/stories/reviews.json. No name or line is in git.
 import { type IncomingMessage, type ServerResponse } from 'node:http'
-import { mkdir, readdir, readFile, realpath, rename, writeFile } from 'node:fs/promises'
+import { readdir, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, resolve, sep } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { FOE_ORDER, packImages, parseCastPack, parseFoeFile, parseReviews, parseTies, parseVerdict, withVerdict } from './lib/model.mjs'
+import { FOE_ORDER, parseFoeFile, parseReviews, parseTies, parseVerdict, withVerdict } from './lib/model.mjs'
 import { latestSheets, parseSheetName, REQUESTED } from './lib/sprites.mjs'
+import { campaignRoster } from './lib/campaign.mjs'
+import { canonCharacters, readCanonRoster } from '../src/canon-roster.mjs'
 
 import { authoringContent, gameRoot } from '../workspace.mjs'
 
@@ -29,11 +31,10 @@ type Finding = ReturnType<typeof checksReport>['findings'][number]
 type StoryPack = ReturnType<typeof parsePack>
 
 /** The private side (ignored by git): the story, the cast pack and the verdicts. */
-const content = resolve(process.env.UMA_CYBER_STORIES ?? authoringContent('cyberpunk', 'stories'))
+const content = resolve(process.env.UMA_CYBER_STORIES ?? authoringContent('cyberpunk', 'book', 'stories'))
 /** The combat sprite sheets (D24) and uma-platform's authored chibi sets, both private. */
 const masters = resolve(process.env.UMA_CYBER_SPRITES ?? join(repo, 'content/design/character-looks/combat-masters'))
 const platformSprites = resolve(process.env.UMA_PLATFORM_SPRITES ?? join(repo, '../uma-platform/content/authoring/sprites'))
-
 const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg',
@@ -42,6 +43,8 @@ const types: Record<string, string> = {
 const pages: Record<string, string> = {
   '/': 'public/index.html', '/app.js': 'public/app.js', '/app.css': 'public/app.css', '/views.js': 'public/views.js', '/player.js': 'public/player.js',
   '/model.js': 'lib/model.mjs', '/sprites.js': 'public/sprites.js', '/sprites-model.js': 'lib/sprites.mjs',
+  '/campaign.js': 'public/campaign.js', '/campaign.css': 'public/campaign.css',
+  '/reader.js': 'public/reader.js', '/reader.css': 'public/reader.css', '/library.js': 'lib/library.mjs',
 }
 
 const code = (e: unknown) => (e as NodeJS.ErrnoException).code
@@ -69,20 +72,9 @@ function bestEffort(files: Record<string, unknown>): StoryPack {
   return pack
 }
 
-/** The cast pack, with each picture as the server serves it; null before `pnpm stories:import-cast` has run. */
-async function castPack() {
-  const raw = await maybeJson(join(content, 'cast-pack/pack.json'))
-  if (raw === null) return { pack: null, problem: null }
-  try {
-    const pack = parseCastPack(raw)
-    const served = (c: { images?: Record<string, string> }) => ({ ...c, images: Object.fromEntries(Object.entries(c.images ?? {}).map(([k, p]) => [k, `./img/${p.slice(7)}`])) })
-    return { pack: { ...pack, umas: pack.umas.map(served), heroines: pack.heroines.map(served) }, problem: null }
-  } catch (e) { return { pack: null, problem: e instanceof Error ? e.message : String(e) } }
-}
-
 /** The story's bibles (`content/stories/bibles/*.md`, private): the casting first, then the worlds in the Circuit's
  * order, then the foes (the Standard, then each faction as the Circuit meets them), then the rest by name. */
-const BIBLE_ORDER = ['roadmap', 'casting', 'ring', 'tidewell', 'verdance', 'anvil', 'gale', 'hush', 'hollow-ring', 'brink', 'foes', ...FOE_ORDER.map((f) => `foes-${f}`), 'ties']
+const BIBLE_ORDER = ['editorial-review', 'campaign-roadmap', 'campaign-military-world', 'homestretch', 'arclight', 'nacre', 'cindervale', 'far-meridian', 'virelai', 'palinode', 'after-the-accord']
 async function bibles(): Promise<{ name: string; path: string; text: string }[]> {
   const names = (await readdir(join(content, 'bibles')).catch(() => [] as string[])).filter((n) => /^[a-z0-9][a-z0-9-]{0,60}\.md$/.test(n)).map((n) => n.slice(0, -3))
   const rank = (n: string) => (BIBLE_ORDER.includes(n) ? BIBLE_ORDER.indexOf(n) : BIBLE_ORDER.length)
@@ -135,19 +127,32 @@ async function state() {
     for (const scene of chapter.scenes) seconds[scene.id] = sceneSeconds(scene)
     seconds[`${chapter.id}/debrief`] = sceneSeconds({ steps: chapter.debrief.steps })
   }
-  const cast = await castPack()
+  const canonRoster = await readCanonRoster('cyberpunk')
+  const characters = canonCharacters(canonRoster)
+  const leaders = new Set(canonRoster.parties.map(party => party.leader))
+  const cast = {
+    umas: characters.filter(character => leaders.has(character.id)).map(character => ({ ...character, outfit: character.id })),
+    heroines: characters.filter(character => !leaders.has(character.id)),
+  }
   let reviews = { schemaVersion: 1, items: {} }, reviewsProblem: string | null = null
   try { reviews = parseReviews(await maybeJson(join(content, 'reviews.json'))) } catch (e) { reviewsProblem = e instanceof Error ? e.message : String(e) }
+  const legacy = await ties()
+  const campaign = {
+    outline: await maybeJson(join(content, 'campaign-outline.json')),
+    parties: campaignRoster(canonRoster),
+  }
+  const guide = await maybeJson(join(content, 'authoring/review-library.json')) as { scenes?: Record<string, unknown>[] } | null
+  const library = guide ? { ...guide, scenes: (guide.scenes ?? []).map(({ id, chapter, owner, packet, occurrence, phase, encounter, station, action }) => ({ id, chapter, owner, packet, occurrence, phase, encounter, station, action })) } : null
   return {
     dir: content, standIn, clean: strict.pack !== null, paths: Object.keys(files).sort(),
     pack, findings: report.findings, layers: strict.pack ? report.layers : layersOf(pack), counts: report.counts, seconds,
     format: { stepKinds: STEP_KINDS, objectives: MISSION_OBJECTIVES, layers: LAYERS, lineMax: LINE_MAX },
-    cast: cast.pack, castProblem: cast.problem,
+    canonRoster, cast,
     notes: await maybeText(join(content, 'world-notes.md')), worldDoc: await maybeText(join(repo, 'docs/design/world.md')),
     bibles: await bibles(),
     foes: await foes(),
-    ties: await ties(),
-    reviews, reviewsProblem,
+    ties: legacy, campaign,
+    reviews, reviewsProblem, library,
   }
 }
 
@@ -185,7 +190,6 @@ function saveReview(input: unknown) {
     if (readStoryFiles(content) === null) throw Object.assign(new Error('This is the game’s stand-in story. Verdicts start with the story’s first file.'), { status: 409 })
     const path = join(content, 'reviews.json')
     const next = withVerdict(parseReviews(await maybeJson(path)), verdict, new Date().toISOString())
-    await mkdir(content, { recursive: true })
     await writeFile(`${path}.part`, `${JSON.stringify(next, null, 2)}\n`)
     await rename(`${path}.part`, path)
     return next
@@ -211,6 +215,13 @@ export function handle(request: IncomingMessage, response: ServerResponse, pathn
     }
     if (request.method !== 'GET') return send(response, 405, { error: 'Method not allowed' })
     if (pathname === '/api/state') return send(response, 200, await state())
+    if (pathname === '/api/scene-notes') {
+      const id = new URL(request.url ?? '/', `http://${host}`).searchParams.get('id') ?? ''
+      if (!/^[a-z0-9][a-z0-9-]{0,110}$/.test(id)) return send(response, 400, { error: 'Choose an authored scene' })
+      const guide = await maybeJson(join(content, 'authoring/review-library.json')) as { scenes?: { id: string }[] } | null
+      return send(response, 200, guide?.scenes?.find(scene => scene.id === id) ?? null)
+    }
+    if (pathname === '/api/equipment') return send(response, 200, await maybeJson(join(content, 'authoring/four-pillars/equipment-and-cast.json')))
     if (pathname === '/api/sprites') return send(response, 200, await sprites())
     // A combat sheet, only by the request's file name, inside its Uma's folder.
     const sheet = pathname.match(/^\/sheet\/(\d{5,7})\/([A-Za-z0-9._-]+\.png)$/)
@@ -227,15 +238,6 @@ export function handle(request: IncomingMessage, response: ServerResponse, pathn
       if (!dir) return send(response, 404, { error: 'No chibi set' })
       const file = await inside(dir, chibi[2] === 'key' ? 'key.png' : `frames/turnaround-${chibi[2]}.png`)
       response.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600' })
-      return response.end(await readFile(file))
-    }
-    // A picture, only when the cast pack lists it.
-    const img = pathname.match(/^\/img\/([A-Za-z0-9._-]+\.(?:png|webp|jpg))$/)
-    if (img) {
-      const pack = parseCastPack(await maybeJson(join(content, 'cast-pack/pack.json')))
-      if (!packImages(pack).has(`images/${img[1]}`)) return send(response, 404, { error: 'Not a pack image' })
-      const file = await inside(join(content, 'cast-pack/images'), img[1]!)
-      response.writeHead(200, { 'content-type': types[extname(file)]!, 'cache-control': 'max-age=86400' })
       return response.end(await readFile(file))
     }
     const page = pages[pathname]

@@ -1,11 +1,11 @@
 // The Quest book's entry: loads the private state from the local server and routes between the library's views.
-import { castView, characterView, countsView, formatView, h, index, relationshipsView, storiesView, storyView, tagsView, worldView, D } from './views.js'
+import { characterView, countsView, formatView, h, index, relationshipsView, storiesView, storyView, tagsView, worldView, D } from './views.js'
 import { playerView } from './player.js'
 import { biblesView, characterNav, deskView, gameView, libraryView, overviewView, prepareReader, readView, searchView, worldNav } from './reader.js'
 
 const app = document.getElementById('app')
 const filters = { theme: null, status: null, batch: null, way: null, tag: null, set(change) { Object.assign(filters, change); route() } }
-const shelf = { tier: null, all: false, set(change) { Object.assign(shelf, change); route() } }
+const shelf = { all: false, set(change) { Object.assign(shelf, change); route() } }
 let loadedAt = 0
 
 async function load() {
@@ -15,10 +15,7 @@ async function load() {
   index(data)
   prepareReader()
   loadedAt = Date.now()
-  const heroes = data.pack.characters.filter((c) => c.role === 'hero').length
-  document.getElementById('pack').textContent = data.pack.ranker
-    ? `Ranker r${data.pack.ranker.boardRevision} · ${heroes} Umas · ${data.pack.characters.length - heroes} bosses`
-    : `Pack ${data.pack.id} · ${data.pack.characters.length} characters`
+  document.getElementById('pack').textContent = 'Canon r' + data.canonRoster.rosterRevision + ' · ' + data.canonRoster.souls.length + ' characters'
 }
 
 async function saveReview(input) {
@@ -56,7 +53,7 @@ function route() {
     if (head === 's' && a) view = storyView(a, b || 'overview', saveReview)
     else if (head === 'stories') view = storiesView(filters)
     else if (head === 'c' && a) view = characterView(a)
-    else if (head === 'cast') view = h('div', {}, characterNav('cast'), castView())
+    else if (head === 'cast') return location.replace('./canon-roster')
     else if (head === 'tags') view = h('div', {}, characterNav('tags'), tagsView())
     else if (head === 'counts') view = h('div', {}, characterNav('counts'), countsView())
     else if (head === 'rel') view = relationshipsView(a || null)

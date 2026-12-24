@@ -36,7 +36,6 @@ export const SECTIONS = ['title', 'theme', 'tone', 'tale', 'logline', 'premise',
 export const HERO_BIBLE = ['epithet', 'look', 'background', 'motivation', 'goals', 'objectives', 'virtue', 'flaw', 'voice', 'careerEchoes']
 const LISTS = new Set(['goals', 'objectives', 'careerEchoes'])
 /** The Ranker's batches: tiers T1–T10, one art batch each (uma-platform AP25). */
-export const BATCH_TIERS = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10']
 /** The game's five Ways, by region id (spec §3). Her Way comes from her story class (SC7, Q58), not her running style. */
 export const WAY_IDS = ['warrior', 'spellblade', 'mage', 'summoner', 'healer']
 /** The game's 76 places (uma-quest's Q22): the Hub, 25 towns `<region>-<band>`, 50 dungeons `<town>a` and `<town>b`. A
@@ -94,7 +93,7 @@ export function buildPack(manifest, boards, { importedAt, source }) {
         ...(c.playstyle ? { playstyle: String(c.playstyle) } : {}),
         ...(c.characterId ? { characterId: Number(c.characterId) } : {}),
         ...(object(c.leadOutfit) ? { outfit: { id: Number(c.leadOutfit.outfitId), title: String(c.leadOutfit.title ?? '') } } : {}),
-        sources: { publicUrl: String(c.publicUrl ?? ''), pageUrl: String(c.pageUrl ?? ''), imageUrls: object(c.imageUrls) ? { face: String(c.imageUrls.face ?? ''), art: String(c.imageUrls.art ?? '') } : { face: '', art: '' } },
+        sources: { imageUrls: object(c.imageUrls) ? { face: String(c.imageUrls.face ?? ''), art: String(c.imageUrls.art ?? '') } : { face: '', art: '' } },
         images: {},
         profile: null,
       })
@@ -102,60 +101,6 @@ export function buildPack(manifest, boards, { importedAt, source }) {
   }
   if (!franchises.some((f) => f.role === 'hero')) throw new Error('The export has no hero board (umas).')
   return { schemaVersion: 1, kind: 'story-pack', id, tier, exportedAt, importedAt, source, franchises, characters }
-}
-
-const bare = (title) => String(title ?? '').replace(/^\[(.*)\]$/, '$1')
-const shown = (names) => names?.global ?? names?.en ?? names?.ja ?? ''
-
-/**
- * The Uma Ranker's cast as a story pack (SC1, SC2): every Uma in the ten tiers, a character or a sister, with the one
- * outfit she has there, her tier, batch and place, her other outfits, and a sister's relation, age and profile. The
- * bosses (and their boards) come unchanged from an earlier pack until the boss approach is decided (SC20). Names and
- * outfit titles are the Ranker's (Global text first). Images are the importer's: this only builds the records.
- */
-export function buildRankerPack({ plan, profiles, outfits, characters, bosses, importedAt }) {
-  if (!object(plan) || plan.kind !== 'tier-plan' || plan.schemaVersion !== 2 || !Array.isArray(plan.identities) || !Array.isArray(plan.boards)) throw new Error('Not a Ranker plan (kind tier-plan, schemaVersion 2).')
-  if (!object(profiles) || profiles.kind !== 'uma-profiles' || !Array.isArray(profiles.sisters)) throw new Error('Not the Ranker profiles (kind uma-profiles).')
-  const board = plan.boards.find((b) => b.id === 'umas')
-  if (!board || !Array.isArray(board.order)) throw new Error('The plan has no Playable Umas board.')
-  const tiers = new Set(BATCH_TIERS)
-  const placed = new Map(board.order.map((e) => [Number(e.outfitId), e]))
-  const outfitById = new Map(outfits.map((o) => [o.id, o]))
-  const charById = new Map(characters.map((c) => [c.id, c]))
-  const sisters = new Map(profiles.sisters.map((s) => [s.outfitId, s]))
-  const titleOf = (id) => placed.get(id)?.title ?? bare(shown(outfitById.get(id)?.title))
-  const heroes = []
-  for (const i of plan.identities) {
-    const cast = (i.outfits ?? []).filter((o) => tiers.has(o.tier))
-    if (!cast.length || i.notUsed) continue
-    if (cast.length > 1) throw new Error(`Uma ${i.id} has ${cast.length} outfits in the tiers; the story is per Uma, one outfit each (SC1).`)
-    const outfitId = cast[0].outfitId, entry = placed.get(outfitId)
-    if (!entry) throw new Error(`Outfit ${outfitId} is not on the Playable Umas board.`)
-    const sister = i.sister ? sisters.get(outfitId) : null
-    if (i.sister && !sister) throw new Error(`Sister ${i.id} has no profile.`)
-    const character = charById.get(i.characterId)
-    heroes.push({
-      id: String(i.id), franchise: 'umas', role: 'hero', rank: entry.order, name: i.name,
-      ...(!sister && character?.name?.ja ? { nameJa: character.name.ja } : {}),
-      details: [], playstyle: entry.playstyle, characterId: i.characterId,
-      outfit: { id: outfitId, title: titleOf(outfitId) },
-      tier: cast[0].tier, batch: i.batch, place: entry.order,
-      sister: sister ? { relation: sister.relation, age: sister.age, profile: sister.profile, of: String(i.characterId), ofName: shown(character?.name) } : null,
-      outfits: (i.outfits ?? []).map((o) => ({ id: o.outfitId, title: titleOf(o.outfitId), tier: o.tier ?? null })),
-      sources: { publicUrl: '', pageUrl: `https://gametora.com/umamusume/characters/${i.characterId}`, imageUrls: { face: '', art: '' } },
-      images: {}, profile: null,
-    })
-  }
-  heroes.sort((a, b) => a.place - b.place)
-  const date = String(plan.generatedAt ?? '').slice(0, 10) || 'undated'
-  const bossBoards = (bosses?.franchises ?? []).filter((f) => f.role === 'boss')
-  return {
-    schemaVersion: 1, kind: 'story-pack', id: `ranker-${date}`, tier: 'T1–T10', exportedAt: String(plan.generatedAt ?? ''), importedAt, source: 'uma-ranker',
-    ranker: { boardRevision: board.revision, boardUpdatedAt: board.updatedAt ?? null, profilesRevision: plan.profilesRevision, release: plan.release, planGeneratedAt: plan.generatedAt, bossesFrom: bosses?.id ?? null },
-    batches: BATCH_TIERS.map((tier, n) => ({ batch: n + 1, tier, heroes: heroes.filter((h) => h.batch === n + 1).map((h) => h.id) })),
-    franchises: [{ id: 'umas', board: 'umas', title: 'Umamusume: Pretty Derby', boardTitle: board.title ?? 'Playable Umas', role: 'hero', count: heroes.length }, ...bossBoards],
-    characters: [...heroes, ...(bosses?.characters ?? []).filter((c) => c.role === 'boss')],
-  }
 }
 
 /** A placeholder bundle (SC3): every section present and empty, five chapters on the tournament shape, the bosses to be
@@ -487,13 +432,13 @@ export function parseBundle(value, { pack, setting, world = null, tags = null })
     if (!object(b) || !text(b.id, 100)) { issues.push('a boss entry is malformed'); continue }
     const c = byId.get(b.id)
     if (!c || c.role !== 'boss') { issues.push(`boss ${b.id} is not a boss in the pack`); continue }
-    if (used.has(c.franchise)) issues.push(`two bosses from ${c.franchise}`)
-    used.set(c.franchise, b.id)
+    if (c.franchise && used.has(c.franchise)) issues.push(`two bosses from ${c.franchise}`)
+    if (c.franchise) used.set(c.franchise, b.id)
     if (!Number.isInteger(b.chapter) || b.chapter < 1 || b.chapter > CHAPTERS) issues.push(`boss ${b.id} needs a chapter 1–${CHAPTERS}`)
     else if (chapters.has(b.chapter)) issues.push(`two bosses in chapter ${b.chapter}`)
     else chapters.add(b.chapter)
     if (!object(b.tie) || !text(b.tie.summary, 1200)) issues.push(`boss ${b.id} needs her tie to the hero`)
-    if (b.chapter === CHAPTERS && setting && c.franchise !== setting.finale) issues.push(`the final boss should come from ${setting.finale}`)
+    if (b.chapter === CHAPTERS && setting && c.franchise && c.franchise !== setting.finale) issues.push(`the final boss should come from ${setting.finale}`)
   }
   for (const f of bossFranchises) if (!used.has(f)) issues.push(`no boss from ${f}`)
   const cast = new Set([value.hero, ...value.bosses.map((b) => b.id), ...(value.extras ?? []).map((e) => e.id)])

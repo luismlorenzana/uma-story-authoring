@@ -4,30 +4,27 @@
 // - the private authored story in content/story/ (the world bible and world.json, the cast, the ties, the bibles,
 //   routes and pairs),
 //   read by the game's own reader (`story/pack.ts`'s `readStoryPack`): errors skip only their part and notes block
-//   nothing, as in the game and the release; with the Umas' faces from the cast pack;
+//   nothing, as in the game and the release;
 // - the chapter drafts in docs/story/ (original, in git) and the game's story in @farm/domain.
 // Its only write is the owner's reviews, to the private content/story/reviews.json.
-import { readdir, readFile, realpath, rename, writeFile } from 'node:fs/promises'
-import { dirname, extname, join, resolve, sep } from 'node:path'
+import { readdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { dirname, extname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { loadGame } from './lib/game.mjs'
 import {
   BEAT_HEARTS, BOND_HEARTS, BUBBLE_LINE_LIMIT, CONVERSATION_TARGET, DISTANCES, LAYERS, SAMPLE_CREW, SCENE_LINE_LIMIT, SPEAKERS,
   crossCheck, parseBeats, parseChapter, parseConversations,
 } from './lib/model.mjs'
-import { packPeople, packUmas, parseCastPack } from './lib/pack.mjs'
+import { canonCharacters, readCanonRoster } from '../src/canon-roster.mjs'
 import { storyCounts } from './lib/counts.mjs'
 
-import { authoringContent, gameRoot } from '../workspace.mjs'
+import { gameRoot } from '../workspace.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const repo = gameRoot('farm')
 const drafts = resolve(process.env.UMA_FARM_STORY ?? join(repo, 'docs/story'))
 /** The private side (ignored by git): the authored story, the cast pack and the reviews. */
-const content = resolve(process.env.UMA_FARM_CONTENT ?? authoringContent('farm', 'story'))
-/** The cast packs (names, faces, art): the story's own, unless UMA_FARM_PACK names another folder of them, so a built
- * tree can be previewed with the story's pack. */
-const packRoot = resolve(process.env.UMA_FARM_PACK ?? join(content, 'pack'))
+const content = process.env.UMA_FARM_CONTENT ? resolve(process.env.UMA_FARM_CONTENT) : null
 const domain = join(repo, 'packages/domain/src')
 
 const types = {
@@ -44,28 +41,14 @@ const readJson = async (path) => JSON.parse(await readFile(path, 'utf8'))
 const maybeJson = async (path, fallback) => { try { return await readJson(path) } catch (e) { if (e.code === 'ENOENT') return fallback; throw e } }
 const maybeText = async (path) => { try { return await readFile(path, 'utf8') } catch (e) { if (e.code === 'ENOENT') return null; throw e } }
 
-async function inside(root, path) {
-  const [base, file] = await Promise.all([realpath(root), realpath(resolve(root, path))])
-  if (!file.startsWith(base + sep)) throw Object.assign(new Error('Outside the content folder'), { status: 403 })
-  return file
-}
-
-/** The newest cast pack copied here, or null. */
-async function currentPack() {
-  const packs = []
-  for (const id of (await readdir(packRoot).catch(() => [])).filter((n) => /^[a-z0-9-]+$/.test(n))) {
-    try { packs.push(parseCastPack(await readJson(join(packRoot, id, 'pack.json')))) } catch { /* not a pack */ }
-  }
-  return packs.sort((a, b) => String(b.exportedAt).localeCompare(String(a.exportedAt)))[0] ?? null
-}
-
-
 /** The authored story as the game reads it: the pack's files through the game's own reader (`readStoryPack`), each with
  * its errors (what the game can't read, skipped) and its notes (everything else; they block nothing). The world bible and
  * the tag sheet are the story's own: the tag sheet's checks are notes. A file that isn't JSON is skipped with an error. */
 async function storyState(game) {
-  const pack = await currentPack()
-  const umas = pack ? packUmas(pack) : []
+  const canonRoster = await readCanonRoster('farm')
+  const people = canonCharacters(canonRoster)
+  const leaders = new Set(canonRoster.parties.map(party => party.leader))
+  const umas = people.filter(person => leaders.has(person.id))
   const v = game.ok ? game.validator : null
   const unreadable = []
   const json = async (name) => {
@@ -90,16 +73,15 @@ async function storyState(game) {
   if (world !== undefined) files.world = world
   const tagSheet = await json('tags.json')
   const story = {
-    pack: pack ? { id: pack.id, exportedAt: pack.exportedAt } : null,
+    canonRoster,
     umas,
-    // Every character of the cast pack, any board's: the town's people's names and faces.
-    people: pack ? packPeople(pack) : [],
+    people,
     world: await maybeText(join(content, 'world.md')),
     hasCast: files.cast !== undefined,
   }
   if (!v) return { ...story, error: 'The game’s reader didn’t load', check: { errors: unreadable, notes: [] } }
 
-  const read = v.readStoryPack(files, undefined, umas.length > 0 ? new Set(umas.map((u) => u.id)) : undefined)
+  const read = v.readStoryPack(files)
   // Every finding by its file: `umas/<id>.json: …` → `umas/<id>.json`.
   const byFile = new Map()
   const add = (kind) => (line) => {
@@ -254,6 +236,7 @@ function send(response, status, data) {
 
 export function handle(request, response, pathname) {
   (async () => {
+    if (!content) return send(response, 410, { error: 'The legacy Farm Story Sandbox is retired.' })
     const host = request.headers.host
     response.setHeader('x-content-type-options', 'nosniff')
     response.setHeader('content-security-policy', "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
@@ -264,15 +247,6 @@ export function handle(request, response, pathname) {
     }
     if (request.method !== 'GET') return send(response, 405, { error: 'Method not allowed' })
     if (pathname === '/api/state') return send(response, 200, await state())
-    // An Uma's picture, only when the pack lists it.
-    const img = pathname.match(/^\/img\/([a-z0-9-]+)\/([A-Za-z0-9._-]+\.(?:png|webp|jpg))$/)
-    if (img) {
-      const pack = parseCastPack(await readJson(join(packRoot, img[1], 'pack.json')))
-      if (!pack.characters.some((c) => Object.values(c.images ?? {}).includes(`images/${img[2]}`))) return send(response, 404, { error: 'Not a pack image' })
-      const file = await inside(join(packRoot, img[1], 'images'), img[2])
-      response.writeHead(200, { 'content-type': types[extname(file)], 'cache-control': 'max-age=86400' })
-      return response.end(await readFile(file))
-    }
     const page = pages[pathname]
     if (!page) return send(response, 404, { error: 'Not found' })
     response.writeHead(200, { 'content-type': types[extname(page)], 'cache-control': 'no-cache' })

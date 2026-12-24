@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { deflateRawSync } from 'node:zlib'
-import { buildPack, buildRankerPack, castCounts, crossCheck, parseBundle, parseRelationships, parseSetting, parseTags, parseWorld, placeholderBundle, STATUSES, tiesOf, toWrite, wayOf, wordCount } from './model.mjs'
+import { buildPack, castCounts, crossCheck, parseBundle, parseRelationships, parseSetting, parseTags, parseWorld, placeholderBundle, STATUSES, tiesOf, toWrite, wayOf, wordCount } from './model.mjs'
 
 const board = (id, franchise, n) => ({
   kind: 'tier-board-ss-export', board: id, title: id, franchise,
@@ -159,52 +159,16 @@ test('across bundles: a boss in two stories, and the ones left out', () => {
   assert.deepEqual(result.unwritten, [])
 })
 
-// An invented Ranker: character 701 with one outfit in T1 and one unranked, her sister on outfit 70102 in T2,
-// character 702 with only an F outfit (not used), and 703 with nothing ranked.
-const rankerInputs = (change = {}) => ({
-  plan: {
-    schemaVersion: 2, kind: 'tier-plan', generatedAt: '2026-03-04T05:06:07.000Z', release: 'synthetic', profilesRevision: 3,
-    boards: [{ id: 'umas', title: 'Playable Umas', revision: 41, updatedAt: '2026-03-04T00:00:00.000Z', order: [
-      { order: 1, outfitId: 70101, title: 'Look One', playstyle: 'front' },
-      { order: 2, outfitId: 70102, title: 'Look Two', playstyle: 'late' },
-      { order: 3, outfitId: 70201, title: 'Look Three', playstyle: 'pace' },
-    ] }],
-    identities: [
-      { id: '701', characterId: 701, name: 'Runner 701', sister: null, batch: 1, notUsed: false, outfits: [{ outfitId: 70101, tier: 'T1' }, { outfitId: 70103, tier: null }] },
-      { id: 's70102', characterId: 701, name: 'Sister of 701', sister: { relation: 'younger sister', age: 'an invented age' }, batch: 2, notUsed: false, outfits: [{ outfitId: 70102, tier: 'T2' }] },
-      { id: '702', characterId: 702, name: 'Runner 702', sister: null, batch: null, notUsed: true, outfits: [{ outfitId: 70201, tier: 'F' }] },
-      { id: '703', characterId: 703, name: 'Runner 703', sister: null, batch: null, notUsed: false, outfits: [{ outfitId: 70301, tier: null }] },
-    ],
-  },
-  profiles: { schemaVersion: 1, kind: 'uma-profiles', revision: 3, characters: {}, sisters: [{ outfitId: 70102, characterId: 701, name: 'Sister of 701', relation: 'younger sister', age: 'an invented age', profile: 'Invented.' }] },
-  outfits: [{ id: 70103, title: { ja: 'j', en: 'Look Four', global: '[Look Four Global]' } }],
-  characters: [{ id: 701, name: { ja: 'ja-701', en: 'Runner 701', global: null } }],
-  bosses: buildPack(exportOf().manifest, exportOf().boards, { importedAt: 'then', source: 'x' }),
-  importedAt: 'now', ...change,
-})
-
-test('the Ranker becomes a pack: one Uma per outfit in the tiers, sisters as themselves, the bosses carried over', () => {
-  const pack = buildRankerPack(rankerInputs())
-  assert.equal(pack.id, 'ranker-2026-03-04')
-  assert.deepEqual(pack.ranker, { boardRevision: 41, boardUpdatedAt: '2026-03-04T00:00:00.000Z', profilesRevision: 3, release: 'synthetic', planGeneratedAt: '2026-03-04T05:06:07.000Z', bossesFrom: 'ss-2026-01-02' })
-  const heroes = pack.characters.filter((c) => c.role === 'hero')
-  assert.deepEqual(heroes.map((h) => [h.id, h.tier, h.batch, h.outfit.id, h.playstyle]), [['701', 'T1', 1, 70101, 'front'], ['s70102', 'T2', 2, 70102, 'late']])
-  assert.equal(heroes[0].nameJa, 'ja-701')
-  assert.deepEqual(heroes[0].outfits, [{ id: 70101, title: 'Look One', tier: 'T1' }, { id: 70103, title: 'Look Four Global', tier: null }], 'her other outfits, Global titles without brackets')
-  assert.deepEqual(heroes[1].sister, { relation: 'younger sister', age: 'an invented age', profile: 'Invented.', of: '701', ofName: 'Runner 701' })
-  assert.equal(heroes[1].nameJa, undefined, 'a sister has no Japanese name of her own')
-  assert.deepEqual(pack.batches.slice(0, 3), [{ batch: 1, tier: 'T1', heroes: ['701'] }, { batch: 2, tier: 'T2', heroes: ['s70102'] }, { batch: 3, tier: 'T3', heroes: [] }])
-  assert.equal(pack.characters.filter((c) => c.role === 'boss').length, 10)
-  assert.deepEqual(pack.franchises.map((f) => [f.id, f.role, f.count]), [['umas', 'hero', 2], ['sea', 'boss', 2], ['court', 'boss', 2], ['march', 'boss', 2], ['path', 'boss', 2], ['blight', 'boss', 2]])
-  const two = rankerInputs()
-  two.plan.identities[0].outfits[1].tier = 'T5'
-  assert.throws(() => buildRankerPack(two), /2 outfits in the tiers/)
-  assert.throws(() => buildRankerPack(rankerInputs({ profiles: { ...rankerInputs().profiles, sisters: [] } })), /Sister s70102 has no profile/)
-  assert.throws(() => buildRankerPack(rankerInputs({ plan: { kind: 'other' } })), /Not a Ranker plan/)
+// Invented Heroine records for tests that only need the pack's story-facing fields.
+const storyCast = () => ({
+  characters: [
+    { id: '701', role: 'hero', name: 'Runner 701', playstyle: 'front', tier: 'T1', rank: 1, place: 1, images: {} },
+    { id: 's70102', role: 'hero', name: 'Sister of 701', playstyle: 'late', tier: 'T2', rank: 2, place: 2, images: {} },
+  ],
 })
 
 test('a placeholder holds every section, empty; it passes with no boss or theme, and a missing section is named', () => {
-  const pack = buildRankerPack(rankerInputs())
+  const pack = storyCast()
   assert.deepEqual(STATUSES.slice(0, 2), ['placeholder', 'skeleton'])
   const empty = placeholderBundle('701')
   assert.deepEqual(parseBundle(empty, { pack, setting: world }).issues, [])
@@ -239,7 +203,7 @@ const tagFile = (umas, change = {}) => ({
 const tagged = (cls) => ({ class: { id: cls, why: 'From her career.' }, personality: { id: 'bright', why: 'Her voice.' }, story: { id: 'revenge', why: 'Her theme.' } })
 
 test('tags: every Uma once per set, every tag in its vocabulary, every mapping one the game has', () => {
-  const pack = buildRankerPack(rankerInputs())
+  const pack = storyCast()
   const good = tagFile({ 701: tagged('fighter'), s70102: tagged('scholar') })
   const { issues } = parseTags(good, { pack, setting: world })
   assert.deepEqual(issues, ['class odd: Brawler is not a starting class of the mage Way'])
@@ -281,7 +245,7 @@ const relFile = (change = {}) => ({
   ],
   ...change,
 })
-const relPack = () => { const p = buildRankerPack(rankerInputs()); p.characters.push({ id: '702', role: 'hero', name: 'Runner 702', images: {} }); return p }
+const relPack = () => { const p = storyCast(); p.characters.push({ id: '702', role: 'hero', name: 'Runner 702', images: {} }); return p }
 
 test('relationships: one era and one home circle each, circles of three to eight, every pair joined once', () => {
   const pack = relPack()

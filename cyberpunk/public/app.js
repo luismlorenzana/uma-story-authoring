@@ -1,65 +1,55 @@
-// The Cyberpunk Story Sandbox's entry: loads the story from the local server and routes between views.
-import { playerView } from './player.js'
-import { sheetView, spritesView } from './sprites.js'
-import { biblesView, callsView, castView, chaptersView, chapterView, checksView, D, foesView, formatView, h, index, logView, notesView, profilesView, tiesView, storyView, worldsView, worldView } from './views.js'
+import {index,D,h} from './views.js'
+import {prepareReader,homeView,campaignView,journeyView,charactersView,lifeView,shipView,combatView,loreView,readView,libraryView,searchView,reviewView,relationshipMapView} from './reader.js'
 
-const app = document.getElementById('app')
-let loadedAt = 0
-
-async function load() {
-  const response = await fetch('./api/state', { cache: 'no-store' })
-  const data = await response.json()
-  if (!response.ok || !data.pack) throw new Error(data.error ?? `HTTP ${response.status}`)
-  index(data)
-  loadedAt = Date.now()
-  const errors = data.findings.filter((f) => f.level === 'error').length
-  document.getElementById('pack').textContent = `${data.standIn ? 'The stand-in story' : `${data.paths.length} files`} · ${errors ? `${errors} error${errors === 1 ? '' : 's'}` : 'no errors'} · ${data.cast ? `cast pack ${data.cast.id}` : 'no cast pack'}`
+const app=document.getElementById('app')
+let loadedAt=0
+async function load(){
+ const response=await fetch('./api/state',{cache:'no-store'}),data=await response.json()
+ if(!response.ok||!data.pack)throw Error(data.error??('HTTP '+response.status))
+ index(data);prepareReader();loadedAt=Date.now()
+ const errors=data.findings.filter(f=>f.level==='error').length
+ document.getElementById('pack').textContent=errors?(errors+' story errors'):'Story checks pass'
 }
-
-async function saveReview(input) {
-  const response = await fetch('./api/reviews', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) })
-  const data = await response.json()
-  if (!response.ok) throw new Error(data.error ?? `HTTP ${response.status}`)
-  D.data.reviews = data
+async function saveReview(input){const r=await fetch('./api/reviews',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(input)}),data=await r.json();if(!r.ok)throw Error(data.error??('HTTP '+r.status));D.data.reviews=data}
+function route(){
+ let [head='',a,b]=location.hash.replace(/^#\/?/,'').split('/').map(decodeURIComponent)
+ const alias={story:'library',chapters:'library',profile:'characters',profiles:'characters',cast:'characters',ranker:'characters',ties:'relationships',checks:'review',worlds:'lore',w:'world',ch:'read',play:'read',foes:'characters',sprites:'characters',notes:'lore',format:'review'}
+ const original=head;head=alias[head]??head
+ const active=({journey:'campaign',read:'library',bibles:'lore',world:'lore',opening:'campaign',reveal:'lore'})[head]??head
+ if(original==='checks')a='checks'
+ if(original==='worlds')a='worlds'
+ if(original==='foes'&&b)a=b
+ for(const nav of document.querySelectorAll('[data-nav]')){const on=nav.dataset.nav===active;nav.classList.toggle('on',on);if(on)nav.setAttribute('aria-current','page');else nav.removeAttribute('aria-current')}
+ document.body.classList.remove('navigation-open')
+ document.getElementById('nav-toggle').setAttribute('aria-expanded','false')
+ let view
+ try{
+  if(head==='campaign')view=campaignView(a)
+  else if(head==='tier-one')view=a?journeyView(a,saveReview):campaignView('T1')
+  else if(head==='journey')view=journeyView(a,saveReview)
+  else if(head==='characters')view=charactersView(a,saveReview)
+  else if(head==='life')view=lifeView(a,b,saveReview)
+  else if(head==='relationships')view=relationshipMapView()
+  else if(head==='ship')view=shipView(a)
+  else if(head==='combat')view=combatView(a,b,saveReview)
+  else if(head==='lore')view=loreView(a,b,saveReview)
+  else if(head==='world')view=loreView('world',a,saveReview)
+  else if(head==='factions'){const f=D.data.campaign?.outline?.factions?.[a];view=loreView(f?'world':'worlds',f?.previewPort,saveReview)}
+  else if(head==='bibles')view=loreView(a?'bible':'bibles',a,saveReview)
+  else if(head==='opening')view=readView('first-watch',null,saveReview)
+  else if(head==='reveal')view=loreView('bible','palinode',saveReview)
+  else if(head==='log'||head==='calls')view=loreView(a?(head==='log'?'files':'calls'):'records',a,saveReview)
+  else if(head==='read')view=readView(a,b,saveReview)
+  else if(head==='library')view=libraryView()
+  else if(head==='search')view=searchView(a)
+  else if(head==='review')view=reviewView(a,saveReview)
+  else view=homeView()
+ }catch(error){console.error(error);view=h('div',{class:'error-box'},h('h1',{text:'This view could not open'}),h('p',{text:error.message}),h('a',{href:'#/library',text:'Open the full script library'}))}
+ app.replaceChildren(view);window.scrollTo({top:0});app.focus({preventScroll:true})
 }
-
-function route() {
-  const [head, a, b] = location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent)
-  const nav = { '': 'story', worlds: 'worlds', w: 'worlds', chapters: 'chapters', ch: 'chapters', play: 'chapters', cast: 'cast', log: 'log', calls: 'calls', checks: 'checks', format: 'format', notes: 'notes', sprites: 'sprites', bibles: 'bibles', foes: 'foes', profiles: 'profiles', profile: 'profiles', ties: 'ties' }[head] ?? 'story'
-  for (const link of document.querySelectorAll('[data-nav]')) link.classList.toggle('on', link.dataset.nav === nav)
-  let view
-  try {
-    if (head === 'w' && a) view = worldView(a, saveReview)
-    else if (head === 'worlds') view = worldsView()
-    else if (head === 'ch' && a) view = chapterView(a, saveReview)
-    else if (head === 'chapters') view = chaptersView()
-    else if (head === 'play' && a && b) view = playerView(a, b, saveReview)
-    else if (head === 'cast') view = castView(saveReview)
-    else if (head === 'log') view = logView(saveReview)
-    else if (head === 'calls') view = callsView(saveReview)
-    else if (head === 'checks') view = checksView()
-    else if (head === 'format') view = formatView()
-    else if (head === 'notes') view = notesView(saveReview)
-    else if (head === 'bibles') view = biblesView(a, saveReview)
-    else if (head === 'foes') view = foesView(a, b, saveReview)
-    else if (head === 'profiles') view = profilesView(null)
-    else if (head === 'profile' && a) view = profilesView(a)
-    else if (head === 'ties') view = tiesView(saveReview)
-    else if (head === 'sprites' && a && b) view = sheetView(a, b)
-    else if (head === 'sprites') view = spritesView()
-    else view = storyView()
-  } catch (error) {
-    console.error(error)
-    view = h('div', { class: 'error-box', text: `This view failed: ${error.message}` })
-  }
-  app.replaceChildren(view)
-  if (head !== 'play') window.scrollTo({ top: 0 })
-}
-
-window.addEventListener('hashchange', route)
-// Edit a file, come back to the page: it reloads what's on disk (unless a scene is playing).
-document.addEventListener('visibilitychange', async () => {
-  if (document.visibilityState !== 'visible' || Date.now() - loadedAt < 1500 || location.hash.startsWith('#/play/') || location.hash.startsWith('#/sprites/')) return
-  try { await load(); route() } catch { /* keep what we have */ }
-})
-load().then(route).catch((error) => { app.replaceChildren(h('div', { class: 'error-box' }, h('b', { text: 'The sandbox could not load the story. ' }), error.message)) })
+document.getElementById('global-search').addEventListener('submit',e=>{e.preventDefault();const input=document.getElementById('story-search');if(input.value.trim())location.hash='#/search/'+encodeURIComponent(input.value.trim())})
+document.getElementById('nav-toggle').addEventListener('click',()=>{const open=document.body.classList.toggle('navigation-open');document.getElementById('nav-toggle').setAttribute('aria-expanded',String(open))})
+document.addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName)){e.preventDefault();document.getElementById('story-search').focus()}if(e.key==='Escape'){document.body.classList.remove('navigation-open');document.getElementById('nav-toggle').setAttribute('aria-expanded','false')}})
+window.addEventListener('hashchange',route)
+document.addEventListener('visibilitychange',async()=>{if(document.visibilityState!=='visible'||Date.now()-loadedAt<2000||app.querySelector('.review:focus-within')||app.querySelector('input:focus,select:focus,textarea:focus'))return;try{await load();route()}catch{}})
+load().then(route).catch(error=>app.replaceChildren(h('div',{class:'error-box'},h('h1',{text:'The story could not load'}),h('p',{text:error.message}))))

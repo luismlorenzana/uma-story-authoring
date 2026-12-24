@@ -70,7 +70,7 @@ function layers() {
     stat(st.ties?.data?.ties?.length ?? 0, 'ties'),
     stat(st.check?.notes?.length ?? 0, 'notes · they block nothing'),
     stat(st.check?.errors?.length ?? 0, 'skipped · the game can’t read them'),
-    st.pack ? stat(st.umas.length, `Umas in the export (pack ${st.pack.id})`) : null,
+    st.canonRoster ? stat(st.canonRoster.souls.length, 'canon characters') : null,
   )
 }
 
@@ -100,7 +100,7 @@ export function charactersView() {
   if (!st?.cast) return h('div', {}, h('h1', { text: 'Characters' }), st?.error ? h('div', { class: 'error-box', text: st.error }) : null, noStory())
   const cast = st.cast.data
   return h('div', {},
-    h('h1', { text: 'Characters' }),
+    h('h1', { text: 'Manuscript cast' }),
     h('p', { class: 'muted', text: 'The cast, in its order: as many characters as the story wants, each with as much as is written. Click one for her page, her ties, her route, her trigger to meet and her chapters. Nothing here blocks writing or releasing.' }),
     layers(),
     findingsBox(st.check, 'The pack'),

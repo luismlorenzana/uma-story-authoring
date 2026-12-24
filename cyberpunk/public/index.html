@@ -3,32 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Cyberpunk Story Sandbox</title>
+  <title>Cyberpunk Story · Homestretch Library</title>
   <link rel="stylesheet" href="./app.css">
+  <link rel="stylesheet" href="./reader.css">
   <script type="module" src="./app.js"></script>
 </head>
-<body>
-  <nav aria-label="Story books"><a href="/">All story books</a></nav>
-  <header class="top">
-    <a class="brand" href="#/"><span class="brand-mark" aria-hidden="true">◈</span> Cyberpunk Story Sandbox</a>
-    <nav class="nav" aria-label="Sections">
-      <a href="#/" data-nav="story">Story</a>
-      <a href="#/worlds" data-nav="worlds">Worlds</a>
-      <a href="#/bibles" data-nav="bibles">Bibles</a>
-      <a href="#/foes" data-nav="foes">Foes</a>
-      <a href="#/chapters" data-nav="chapters">Chapters</a>
-      <a href="#/cast" data-nav="cast">Cast</a>
-      <a href="#/profiles" data-nav="profiles">Profiles</a>
-      <a href="#/ties" data-nav="ties">Ties</a>
-      <a href="#/log" data-nav="log">Log</a>
-      <a href="#/calls" data-nav="calls">Calls</a>
-      <a href="#/checks" data-nav="checks">Checks</a>
-      <a href="#/format" data-nav="format">Format</a>
-      <a href="#/notes" data-nav="notes">Notes</a>
-      <a href="#/sprites" data-nav="sprites">Sprites</a>
-    </nav>
-    <span class="pack" id="pack"></span>
+<body class="story-reader">
+  <a class="skip-link" href="#app">Skip to content</a>
+  <header class="reader-topbar">
+    <button id="nav-toggle" class="reader-menu" type="button" aria-expanded="false" aria-controls="reader-sidebar">Menu</button>
+    <a class="reader-brand" href="#/">UMA <span>CYBERPUNK</span><small>Story library</small></a>
+    <form id="global-search" class="global-search" role="search">
+      <input id="story-search" type="search" aria-label="Search the story" placeholder="Find a character, place, scene or line…">
+      <button type="submit" aria-label="Search">Search <kbd>/</kbd></button>
+    </form>
+    <span id="pack" class="reader-check-status" role="status">Loading story…</span>
   </header>
-  <main id="app" tabindex="-1"><p class="loading">Loading the story…</p></main>
+  <div class="reader-layout">
+    <aside id="reader-sidebar" class="reader-sidebar">
+      <a class="overview-link" href="#/">Overview</a>
+      <nav aria-label="Story sections">
+        <div class="nav-group"><h2>Read</h2>
+          <a href="#/campaign/T1" data-nav="campaign">Campaign <span>01 — 05</span></a>
+          <a href="./canon-roster">Canon characters</a>
+          <a href="./story-notes">Canon story notes</a>
+          <a href="#/characters" data-nav="characters">Manuscript cast</a>
+          <a href="#/life" data-nav="life">Relationships &amp; home</a>
+          <a href="./canon-roster#parties">Canon parties</a>
+          <a href="#/relationships" data-nav="relationships">Manuscript connections</a>
+        </div>
+        <div class="nav-group"><h2>Explore</h2>
+          <a href="#/lore/bibles" data-nav="lore">World &amp; lore</a>
+          <a href="#/ship/rooms" data-nav="ship">Ship &amp; operations</a>
+          <a href="#/combat/ship" data-nav="combat">Combat writing</a>
+        </div>
+        <div class="nav-group"><h2>Review</h2>
+          <a href="#/review/editorial" data-nav="review">Review desk</a>
+          <a href="#/library" data-nav="library">Complete script library</a>
+        </div>
+      </nav>
+      <div class="sidebar-footer"><a href="/">All story books ↗</a><p>Private local authoring</p></div>
+    </aside>
+    <main id="app" tabindex="-1"><div class="reader-loading"><span></span><h1>Opening the story library</h1><p>Reading the private scripts and canon roster.</p></div></main>
+  </div>
 </body>
 </html>
