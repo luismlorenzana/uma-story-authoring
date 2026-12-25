@@ -9,14 +9,11 @@
   },
   "scripts": {
     "start": "node --no-warnings --experimental-strip-types --import tsx hub.mjs",
-    "publish": "node --import tsx publishing/push.ts",
-    "pull": "node --import tsx publishing/pull.ts",
     "canon:check-books": "node src/check-book-identities.mjs",
-    "test": "node --experimental-strip-types --no-warnings --test quest/lib/*.test.mjs farm/lib/*.test.mjs cyberpunk/lib/*.test.mjs && vitest run publishing"
+    "test": "node --experimental-strip-types --no-warnings --test quest/lib/*.test.mjs farm/lib/*.test.mjs cyberpunk/lib/*.test.mjs"
   },
   "devDependencies": {
-    "tsx": "^4.20.6",
-    "vitest": "^3.2.7"
+    "tsx": "^4.20.6"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

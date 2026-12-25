@@ -3,19 +3,14 @@
 Work on code and authorized normal story authoring. Keep actual stories, art, names, cast data, approvals,
 prompts and generated packages under ignored content; commit only generic code/docs and invented fixtures.
 
-## Where this fits
+## This repo is retired
 
-The private uma-platform repo maps the whole workspace: every repo, path, session and release route. In a sibling checkout,
-start at `../uma-platform/docs/ecosystem/README.md`; this repo's page is `../uma-platform/docs/ecosystem/story-authoring.md`.
-The shared creative canon lives in the private sibling `uma-canon` workspace. `content/canon` links to the neutral
-release data and book tools in Uma Platform.
-
-## Original Uma authoring
-
-The owner ideates the characters and develops them with the Uma team. Start with the private sibling `uma-canon` workspace,
-the [adult Heroine roster](http://127.0.0.1:4327/roster.html) and the owner’s brief. Write each character’s adult life, motivations,
-voice, backstory and relationships for Uma. Keep the story’s names and roles consistent with
-the neutral soul IDs and published cast. Use current Uma material to develop or revise a scene.
+The books live in the story home (`../uma-story`, kept in `gs://uma-platform-content/uma-story/`), read in the story
+viewer from uma-platform (`node tools/story-viewer/serve.mjs`, http://127.0.0.1:4329). Start at
+`../uma-platform/docs/ecosystem/story-authoring.md`. Write a book there, never here. The shared creative canon is the
+private sibling `uma-canon` workspace, read in the canon viewer (http://127.0.0.1:4328): start with
+[original authoring](http://127.0.0.1:4328/#/heroines/original-art-and-story) and the
+[adult Heroine roster](http://127.0.0.1:4328/#/roster).
 
 ## Owner-private art: mandatory for every AI agent
 
@@ -25,7 +20,7 @@ the neutral soul IDs and published cast. Use current Uma material to develop or 
 - This applies across repositories, local files, archives, caches, cloud storage, URLs and browser views.
   Exclude owner-private/, owner-only/, private-variants/, private-art-outbox/, art-private/ and any file containing
   .private. from every search, scan and review. Never browse a private outbox to learn its contents.
-- Keep game private mode off during agent work. The normal story sandbox, art references, search and screenshots
+- Keep game private mode off during agent work. Normal story views, art references, search and screenshots
   must use normal art only. Private alternatives must never enter a story pack, bible or normal publication.
 - Opaque publishing is handled only by the documented count-only private-art commands in uma-art-authoring.
   They may machine-parse technical IDs/paths/checksums and transfer owner-approved files; agents may never inspect
