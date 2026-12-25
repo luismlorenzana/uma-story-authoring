@@ -69,7 +69,7 @@ export function canonRosterPage(roster, world) {
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">' +
     '<title>Canon Roster · Story Sandbox</title><style>body{font:16px system-ui;max-width:68rem;margin:2rem auto;padding:0 1rem;line-height:1.55}code{font-size:.78rem;color:#4c5864}details{margin:1rem 0}summary{cursor:pointer}</style>' +
     '<main><nav><a href="/">Story Sandbox</a> · ' + books + back + dossierLink + '</nav><h1>' + (world ? html(world[0].toUpperCase() + world.slice(1)) + ' ' : '') +
-    'Canon Roster</h1><p><a href="http://127.0.0.1:4327/roster.html">Canon names and adult ages</a></p><p>' + roster.souls.length + ' characters · ' + roster.parties.length + ' parties · <a href="' + base + '.json">Roster JSON</a></p>' +
+    'Canon Roster</h1><p><a href="http://127.0.0.1:4328/#/roster">Canon names and adult ages</a></p><p>' + roster.souls.length + ' characters · ' + roster.parties.length + ' parties · <a href="' + base + '.json">Roster JSON</a></p>' +
     groups.map(group => '<details><summary>Group ' + group.slice(6) + '</summary>' + [1, 2, 3, 4].map(tier => '<h3>Tier ' + tier +
       '</h3><ol>' + rows(group, tier) + '</ol>').join('') + '</details>').join('') +
     '<h2 id="parties">Parties</h2><ol>' + roster.parties.map(({ number, members, leader }) => '<li value="' + number + '">' +
