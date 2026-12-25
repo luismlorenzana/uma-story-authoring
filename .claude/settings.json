@@ -1,0 +1,88 @@
+{
+  "includeGitInstructions": false,
+  "permissions": {
+    "deny": [
+      "Read(.git)",
+      "Read(.git/**)",
+      "Read(~/.claude/history.jsonl)",
+      "Bash(git log *)",
+      "Bash(git show *)",
+      "Bash(git show-branch *)",
+      "Bash(git blame *)",
+      "Bash(git annotate *)",
+      "Bash(git shortlog *)",
+      "Bash(git reflog *)",
+      "Bash(git rev-list *)",
+      "Bash(git whatchanged *)",
+      "Bash(git cat-file *)",
+      "Bash(git diff-tree *)",
+      "Bash(git range-diff *)",
+      "Bash(git format-patch *)",
+      "Bash(git.exe log *)",
+      "Bash(git.exe show *)",
+      "Bash(git.exe show-branch *)",
+      "Bash(git.exe blame *)",
+      "Bash(git.exe annotate *)",
+      "Bash(git.exe shortlog *)",
+      "Bash(git.exe reflog *)",
+      "Bash(git.exe rev-list *)",
+      "Bash(git.exe whatchanged *)",
+      "Bash(git.exe cat-file *)",
+      "Bash(git.exe diff-tree *)",
+      "Bash(git.exe range-diff *)",
+      "Bash(git.exe format-patch *)",
+      "Bash(git -C *)",
+      "Bash(git --git-dir*)",
+      "Bash(git --work-tree*)",
+      "Bash(git diff *..*)",
+      "Bash(gh api */commits*)",
+      "Bash(gh pr view *--json *commits*)",
+      "PowerShell(git log *)",
+      "PowerShell(git show *)",
+      "PowerShell(git show-branch *)",
+      "PowerShell(git blame *)",
+      "PowerShell(git annotate *)",
+      "PowerShell(git shortlog *)",
+      "PowerShell(git reflog *)",
+      "PowerShell(git rev-list *)",
+      "PowerShell(git whatchanged *)",
+      "PowerShell(git cat-file *)",
+      "PowerShell(git diff-tree *)",
+      "PowerShell(git range-diff *)",
+      "PowerShell(git format-patch *)",
+      "PowerShell(git.exe log *)",
+      "PowerShell(git.exe show *)",
+      "PowerShell(git.exe show-branch *)",
+      "PowerShell(git.exe blame *)",
+      "PowerShell(git.exe annotate *)",
+      "PowerShell(git.exe shortlog *)",
+      "PowerShell(git.exe reflog *)",
+      "PowerShell(git.exe rev-list *)",
+      "PowerShell(git.exe whatchanged *)",
+      "PowerShell(git.exe cat-file *)",
+      "PowerShell(git.exe diff-tree *)",
+      "PowerShell(git.exe range-diff *)",
+      "PowerShell(git.exe format-patch *)",
+      "PowerShell(git -C *)",
+      "PowerShell(git --git-dir*)",
+      "PowerShell(git --work-tree*)",
+      "PowerShell(git diff *..*)",
+      "PowerShell(gh api */commits*)",
+      "PowerShell(gh pr view *--json *commits*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|LSP|Bash|PowerShell|WebFetch|mcp__.*__(navigate|browser_batch|preview_start|publish_files|file_upload)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}
